@@ -52,7 +52,7 @@ Handler = Callable[[Chat, str], str | None]
 # lands below the last exchange and invalidates on its first say — the
 # dispatch window watches for the write rather than assuming one, so a
 # picker left without a choice costs the exchanges above it nothing.
-_PLAYING = {"/undo", "/regen", "/revert", "/card"}
+_PLAYING = {"/undo", "/regen", "/polish", "/revert", "/card"}
 
 
 def dispatch(chat: Chat, line: str) -> bool:
@@ -188,6 +188,7 @@ HANDLERS: dict[str, Handler] = {
     "/title": lambda chat, raw: api_stories.title(chat.api, chat.story_id, raw, make=chat.writing),
     "/system": stories.system,
     "/regen": stories.regen,
+    "/polish": stories.polish,
     "/undo": stories.undo,
     "/revert": stories.revert,
     # a story's settings (`backend.story.settings`)

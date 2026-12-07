@@ -176,7 +176,7 @@ function start() {
     // `aria-disabled` keeps it in the row and out of reach.
     const turn = event.target.closest("[data-turn]");
     if (turn && turn.getAttribute("aria-disabled") !== "true") {
-      runCommand(turn.dataset.turn === "undo" ? "/undo" : "/regen");
+      runCommand(turn.dataset.turn === "undo" ? "/undo" : turn.dataset.turn === "polish" ? "/polish" : "/regen");
       // Either verb is about the last exchange, and the next one is
       // typed: the caret comes back to the box.
       refocus();

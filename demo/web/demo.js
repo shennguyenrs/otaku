@@ -221,6 +221,7 @@ const ROUTES = {
 const STREAMS = {
   "POST /api/stories/{story}/messages": (p, q, b, ask, signal) => play(num(p.story), b, ask, false, signal),
   "POST /api/stories/{story}/regens": (p, q, b, ask, signal) => play(num(p.story), b, ask, true, signal),
+"POST /api/stories/{story}/polishes": (p, q, b, ask, signal) => play(num(p.story), b, ask, true, signal),
 };
 
 // The path parameters that are row ids, as `web.server._NUMERIC` declares

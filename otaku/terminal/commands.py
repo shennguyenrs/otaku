@@ -96,6 +96,7 @@ COMMANDS: tuple[CommandSpec, ...] = (
     # The mid-stream take is the terminal's POSIX-only watcher — the
     # Windows consoles have no termios, so there the row must not say more.
     CommandSpec("/regen", "", "Re-run the last prompt" + ("" if sys.platform == "win32" else " (mid-stream: cancel + regen)"), "playing", CommandType.INTERACTIVE),
+    CommandSpec("/polish", "", "Polish the last reply's grammar and vocabulary only, keeping its content", "playing", CommandType.INTERACTIVE),
     CommandSpec("/revert", "", "Revert the last /undo or /regen", "playing", CommandType.INTERACTIVE),
     CommandSpec("/last", "[N]", "Show the last N turns (default 5)", "playing", CommandType.INTERACTIVE),
     CommandSpec("/clear", "", "Clear the screen", "playing", CommandType.INTERACTIVE),

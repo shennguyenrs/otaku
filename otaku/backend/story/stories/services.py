@@ -36,8 +36,12 @@ from otaku.backend.story.messages.services import posed_question
 
 # Re-exported: a fresh take on the last reply is an action on the story,
 # run by the play engine.
-from otaku.backend.story.play import NOTHING_TO_REGENERATE as NOTHING_TO_REGENERATE
-from otaku.backend.story.play import regenerate_reply as regenerate_reply
+from otaku.backend.story.play import (
+    NOTHING_TO_POLISH as NOTHING_TO_POLISH,
+    NOTHING_TO_REGENERATE as NOTHING_TO_REGENERATE,
+    polish_reply as polish_reply,
+    regenerate_reply as regenerate_reply,
+)
 from otaku.backend.story.settings.services import Layout, settings_of
 from otaku.backend.story.tools import ToolQuestion
 from otaku.formatting import LABEL_WIDTH, flatten, truncate_label

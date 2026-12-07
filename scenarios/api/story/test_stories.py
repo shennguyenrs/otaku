@@ -642,6 +642,28 @@ class TestRegenerate:
             app.close()
 
 
+class TestPolish:
+    def test_polish_keeps_the_prompt_and_replaces_the_reply(self, app: App) -> None:
+        app.play("I roll the dice.")
+        app.server.script = lambda body: "It came up six."
+        app.play("/polish")
+        chain = app.store.stories.get_messages(app.story_id)
+        # the reader's prompt stays intact, and a polished reply stands after it
+        assert chain[0].body == "I roll the dice."
+        assert chain[-1].role == "assistant"
+        assert chain[-1].body == "It came up six."
+
+    def test_polish_without_a_reply_refuses(self, app: App, capsys) -> None:
+        app.server.fail_after = 0
+        app.play("I roll the dice.")
+        assert [m.role for m in app.messages] == ["user"]
+        app.server.fail_after = None
+        capsys.readouterr()
+        app.play("/polish")
+        out = capsys.readouterr().out
+        assert "Nothing to polish." in out
+
+
 class TestRevert:
     """/revert puts back what the newest /undo or /regen took — again,
     back through a run of them — until anything else moves the head."""

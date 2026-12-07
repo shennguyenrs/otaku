@@ -9,7 +9,8 @@ import { get, items, patch, post, query, remove, segment, stream } from "./http.
 
 /* The stories: the collection, one story, and the actions on one — a copy
    (`forks`, which lists the stories forks join it to as well), a fresh
-   take on its last reply (`regens`, a stream), its
+   take on its last reply (`regens`, a stream), a lighter polish of its
+   last reply's grammar and vocabulary (`polishes`, a stream), its
    trailing exchange taken back (`undos`), what the newest undo or fresh
    take set aside put back (`reverts`). A write that moves the head — a
    head given, an undo, a fresh take, a revert — names the one this page
@@ -27,6 +28,9 @@ export const stories = {
   },
   regens: {
     create: (story, { signal } = {}) => stream(`/api/stories/${story}/regens`, {}, { story, signal }),
+  },
+  polishes: {
+    create: (story, { signal } = {}) => stream(`/api/stories/${story}/polishes`, {}, { story, signal }),
   },
   undos: { create: (story) => post(`/api/stories/${story}/undos`, {}, { moves: story }) },
   reverts: { create: (story) => post(`/api/stories/${story}/reverts`, {}, { moves: story }) },

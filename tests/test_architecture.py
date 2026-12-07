@@ -652,6 +652,7 @@ class TestHttpSpec:
 _ON_THE_PAGE = {
     "/undo": "screen:/undo",
     "/regen": "screen:/regen",
+    "/polish": "screen:/polish",
     "/revert": "screen:/revert",
     "/last": "screen:/last",
     "/clear": "screen:/clear",

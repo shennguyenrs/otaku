@@ -51,6 +51,7 @@ class StoriesResource(Resource):
         self.settings = StorySettingsResource(app)
         self.messages = MessagesResource(app)
         self.regens = RegensResource(app)
+        self.polishes = PolishesResource(app)
         self.undos = UndosResource(app)
         self.reverts = RevertsResource(app)
         self.lore = LoreResource(app)
@@ -188,6 +189,21 @@ class RegensResource(Resource):
         dropped."""
         return as_events(
             domain_stories.regenerate_reply(self._app, story_id, expected_head=expected_head)
+        )
+
+
+class PolishesResource(Resource):
+    """/stories/{story}/polishes — polish the last reply's grammar and
+    vocabulary only, keeping its content, over the same system prompt."""
+
+    @streams
+    def create(self, story_id: int, *, expected_head: int | None) -> Iterator[PlayEvent]:
+        """Re-run the last reply through a 'fix only grammar and
+        vocabulary' pass over the same system prompt, streaming the
+        polished take. Raises Refused when there is no model, no story,
+        nothing to polish, or a head standing elsewhere than `expected_head`."""
+        return as_events(
+            domain_stories.polish_reply(self._app, story_id, expected_head=expected_head)
         )
 
 

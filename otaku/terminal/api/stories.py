@@ -8,6 +8,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 
 from otaku.backend.api import Api, Changed, Conflict
+from otaku.backend.story.stories.schemas import NOTHING_TO_POLISH as NOTHING_TO_POLISH
 from otaku.backend.story.stories.schemas import NOTHING_TO_REGENERATE as NOTHING_TO_REGENERATE
 from otaku.backend.story.stories.schemas import NOTHING_TO_REVERT as NOTHING_TO_REVERT
 from otaku.backend.story.stories.schemas import NOTHING_TO_UNDO as NOTHING_TO_UNDO

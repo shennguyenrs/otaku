@@ -753,6 +753,32 @@ paths:
         "412": { $ref: "#/components/responses/HeadMoved" }
         "428": { $ref: "#/components/responses/HeadRequired" }
 
+  /api/stories/{story}/polishes:
+    parameters:
+      - $ref: "#/components/parameters/Story"
+    post:
+      operationId: createPolish
+      tags: [Messages]
+      summary: Polish the last reply's grammar and vocabulary
+      description: |
+        The standing reply set aside as a sibling — whole, with its tool
+        chain — and a fresh take streamed in its place: a "fix only the
+        grammar and vocabulary, keep the content" pass over the same
+        system prompt. A POST because it is not idempotent: two calls
+        leave two takes. Without a model, or with nothing to polish, it
+        refuses before anything is dropped.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        default: { $ref: "#/components/responses/Failed" }
+        "200":
+          description: The polished take, as it arrives.
+          content:
+            text/event-stream:
+              schema: { $ref: "#/components/schemas/PlayEvent" }
+        "412": { $ref: "#/components/responses/HeadMoved" }
+        "428": { $ref: "#/components/responses/HeadRequired" }
+
   /api/stories/{story}/reverts:
     parameters:
       - $ref: "#/components/parameters/Story"

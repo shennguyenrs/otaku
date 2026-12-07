@@ -31,6 +31,7 @@ class TestTables:
         assert set(api.STREAMS) == {
             ("POST", "/api/stories/{story}/messages"),
             ("POST", "/api/stories/{story}/regens"),
+            ("POST", "/api/stories/{story}/polishes"),
         }
 
     def test_no_path_is_answered_by_both_tables(self) -> None:

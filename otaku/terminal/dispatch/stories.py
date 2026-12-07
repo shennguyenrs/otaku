@@ -7,7 +7,12 @@ allows; `/title` is one call, its row the root's."""
 
 from otaku.terminal.api import Conflict, JoinType, Message, Refused
 from otaku.terminal.api import stories as api_stories
-from otaku.terminal.api.stories import NOTHING_TO_REGENERATE, NOTHING_TO_REVERT, NOTHING_TO_UNDO
+from otaku.terminal.api.stories import (
+    NOTHING_TO_POLISH,
+    NOTHING_TO_REGENERATE,
+    NOTHING_TO_REVERT,
+    NOTHING_TO_UNDO,
+)
 from otaku.terminal.chat import landing, stream
 from otaku.terminal.chat.chat import Chat
 from otaku.terminal.prompt import paths
@@ -148,6 +153,28 @@ def regen(chat: Chat, raw: str) -> None:
         standing = chat.api.stories.get(story_id).head
         with stream.waiting():
             events = chat.api.stories.regens.create(story_id, expected_head=standing)
+    chat.mark_drawn()
+
+
+def polish(chat: Chat, raw: str) -> None:
+    """Polish the last reply's grammar and vocabulary only, keeping its
+    content, over the same system prompt — a lighter take than /regen,
+    which re-runs the whole prompt with fresh content."""
+    try:
+        if chat.story_id is None:
+            raise Conflict(NOTHING_TO_POLISH)
+        story_id = chat.story_id
+        with stream.waiting():
+            events = chat.api.stories.polishes.create(story_id, expected_head=chat.head)
+    except Refused as e:
+        chat.ledger.invalidate()
+        chat.refuse(e)
+        return
+    chat.mark_drawn()
+    while stream.show(chat, events):
+        standing = chat.api.stories.get(story_id).head
+        with stream.waiting():
+            events = chat.api.stories.polishes.create(story_id, expected_head=standing)
     chat.mark_drawn()
 
 

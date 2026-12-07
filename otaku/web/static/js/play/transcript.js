@@ -32,6 +32,7 @@ import { isToken } from "./language.js";
 /* What the backend says with nothing to take again — COPIED, as the page
    has no story to ask (`backend.story.stories.services.NOTHING_TO_REGENERATE`). */
 const _NOTHING_TO_REGENERATE = "Nothing to regenerate.";
+const _NOTHING_TO_POLISH = "Nothing to polish.";
 
 const transcript = $(".otk-transcript");
 // How long a word stands on the status row at least, so a quick one is read
@@ -1524,17 +1525,21 @@ function caret() {
 }
 
 function showTurnBar() {
-  /* undo and regenerate belong to the last exchange and to no other, as
-     in the terminal. They live under the PROMPT rather than the turn:
-     they are what you do next, and next is where the cursor is. Drawn
-     once in the markup, so this only decides what there is to act on. */
+  /* undo, regenerate and polish belong to the last exchange and to no
+     other, as in the terminal. They live under the PROMPT rather than
+     the turn: they are what you do next, and next is where the cursor
+     is. Drawn once in the markup, so this only decides what there is
+     to act on. */
   const turns = $$(".otk-turn, .otk-chapter, .otk-reply", transcript).length;
   /* Regenerate answers mid-reply too — it means "not this one" and takes
-     the door Stop does; undo cannot, the turn having not landed yet. */
+     the door Stop does; polish does the same; undo cannot, the turn
+     having not landed yet. */
   const undo = $("[data-turn='undo']");
   const regen = $("[data-turn='regen']");
+  const polish = $("[data-turn='polish']");
   undo?.setAttribute("aria-disabled", String(!turns || playing));
   regen?.setAttribute("aria-disabled", String(!turns));
+  polish?.setAttribute("aria-disabled", String(!turns));
 }
 
 /* ---------- a turn arriving ----------
@@ -1545,14 +1550,16 @@ function showTurnBar() {
    ended it. `play` below is only the order of those. */
 
 /** Play a line and draw the reply as it streams. `line` is null for a
-    regenerate, where the prompt is already on screen and in the store. */
-export async function play(line, { regenerate = false, files = [] } = {}) {
+    regenerate or a polish, where the prompt is already on screen and in
+    the store. */
+export async function play(line, { regenerate = false, polish = false, files = [] } = {}) {
   // Without this the first of two plays to finish unlocks the composer
   // for both, leaving prose on screen that the store never took.
   if (playing) return;
   // a continue: no line of the reader's to record above the reply
-  const continues = !regenerate && !(line ?? "").trim() && !files.length;
-  const turn = beginTurn(regenerate, { continues });
+  const again = regenerate || polish;
+  const continues = !again && !(line ?? "").trim() && !files.length;
+  const turn = beginTurn(regenerate, polish, { continues });
   let refused = null;
   let stopped = false;
   try {
@@ -1560,20 +1567,24 @@ export async function play(line, { regenerate = false, files = [] } = {}) {
     /* A fresh take on the story held — or the line played on it, a first
        line making the story and a refused one taking it back
        (`held.writing`). */
-    const answer = regenerate
+    const answer = polish
+      ? held.story() === null
+        ? { notice: _NOTHING_TO_POLISH, refused: true }
+        : await api.stories.polishes.create(held.story(), { signal })
+      : regenerate
       ? held.story() === null
         ? { notice: _NOTHING_TO_REGENERATE, refused: true }
         : await api.stories.regens.create(held.story(), { signal })
       : await held.writing((story) =>
-          api.stories.messages.create(story, { line: line ?? "", files }, { signal }),
-        );
+        api.stories.messages.create(story, { line: line ?? "", files }, { signal }),
+      );
     // A line that is not valid syntax never becomes a stream: the usage
     // sentence comes back instead, and the story is untouched.
     if (answer.refused) {
       refused = answer.notice;
       // the backend promised the story is untouched, so the screen says
-      // the same and the refused regenerate keeps its reply
-      if (regenerate && held.story() !== null) {
+      // the same and the refused take keeps its reply
+      if (again && held.story() !== null) {
         showTurns(await api.stories.messages.list(held.story()), { keepPlace: true });
       }
       return;
@@ -1645,11 +1656,12 @@ async function settleFromStore(turn) {
   }
 }
 
-function beginTurn(regenerate, { continues = false } = {}) {
+function beginTurn(regenerate, polish, { continues = false } = {}) {
   shelved = null;
-  /* The reply follows only a reader who was at the tail. A regenerate
-     also redraws into the space the old take was read in, and follows
-     only once that space is filled. Measured before anything moves. */
+  /* The reply follows only a reader who was at the tail. A regenerate or
+     a polish also redraws into the space the old take was read in, and
+     follows only once that space is filled. Measured before anything
+     moves. */
   following = atTail();
   playing = true;
   // the tail goes as the line it held is sent; what it took — an empty
@@ -1678,14 +1690,14 @@ function beginTurn(regenerate, { continues = false } = {}) {
   showTurnBar();
   const turn = openArticle();
   const { article } = turn;
-  /* A regenerate takes the standing reply off the screen before the
-     request is away: the take being replaced must not sit there while
-     the model thinks. The backend validates a regenerate eagerly, so a
-     refusal comes back before anything is lost. The waiting block goes
-     in its place in the same move — a regenerate sends no user turn for
+  /* A regenerate or a polish takes the standing reply off the screen
+     before the request is away: the take being replaced must not sit
+     there while the model thinks. The backend validates both eagerly,
+     so a refusal comes back before anything is lost. The waiting block
+     goes in its place in the same move — neither sends a user turn for
      the block to join the flow on (`draw`), and the wait must show from
      the first moment here as it does on a send. */
-  if (regenerate) {
+  if (regenerate || polish) {
     holdSpace(() => {
       dropLastReply();
       transcript.insertBefore(article, $(".otk-gap", transcript));

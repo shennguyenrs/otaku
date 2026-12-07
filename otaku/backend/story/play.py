@@ -72,6 +72,8 @@ _EMPTY_REPLY = "The model sent an empty reply."
 NOTHING_TO_SEND = "Nothing to send: type a line."
 # A regenerate with no reply to take again — no story at all included.
 NOTHING_TO_REGENERATE = "Nothing to regenerate."
+# A polish with no reply to polish — no story at all included.
+NOTHING_TO_POLISH = "Nothing to polish."
 # Where a failure to submit the agents' jobs at a turn's end is filed.
 _TURN_END_JOBS = "agents at a turn's end"
 
@@ -282,6 +284,26 @@ def regenerate_reply(
     return _regenerate_events(app, story_id, expected_head=chain[-1].id)
 
 
+def polish_reply(
+    app: App, story_id: int, *, expected_head: int | None
+) -> Generator[Event, None, None]:
+    """Polish the last reply's grammar and vocabulary only: the standing
+    reply becomes a sibling and a fresh, polished take streams in its
+    place, over the same system prompt — the original take's content is
+    kept, only its language is tuned. Raises Refused when there is no
+    model, no story, nothing to polish, or a head standing elsewhere than
+    `expected_head`."""
+    if app._client(app._model(ModelRole.WRITING)) is None:
+        raise Conflict(NO_MODEL_HINT)
+    if not app._store.stories.exists(story_id):
+        raise NotFound(NO_SUCH_STORY)
+    chain = app._store.stories.get_messages(story_id)
+    if not chain:
+        raise Conflict(NOTHING_TO_POLISH)
+    check_head(chain, expected_head)
+    return _polish_events(app, story_id, expected_head=chain[-1].id)
+
+
 # ---------- the stream internals ----------
 
 
@@ -389,6 +411,45 @@ def _regenerate_events(
             speaker = app._store.characters.find(story_id, frame.name)
     else:
         kind = popped.kind if popped is not None else "dialogue"
+    try:
+        yield from _reply_events(app, story_id, chain, reply_kind=kind, reply_speaker=speaker)
+    finally:
+        if popped is not None:
+            head_after = app._store.stories.get_head(story_id)
+            record_discard(app, story_id, head_before=expected_head, head_after=head_after)
+
+
+def _polish_events(
+    app: App, story_id: int, *, expected_head: int | None
+) -> Generator[Event, None, None]:
+    """`polish`'s stream: the standing reply set aside, the last user turn
+    re-pointed at a "fix only grammar and vocabulary" instruction that
+    carries the original reply, and the polished take over what stands
+    before it — the system prompt rides the request exactly as on a
+    regenerate."""
+    AgentOrchestrator(app).on_turn_started(story_id)
+    popped, chain = pop_reply(app, story_id, expected_head=expected_head)
+    if popped is None:
+        raise Conflict(NOTHING_TO_POLISH)
+    prompt = chain[-1] if chain else None
+    if prompt is None or prompt.role != "user":
+        raise Conflict(NOTHING_TO_POLISH)
+    # Derive the answer's kind and speaker from the ORIGINAL prompt before
+    # we replace its body with the polish instruction.
+    frame = syntax.read(prompt.body)
+    kind = frame.reply_kind
+    speaker = None
+    if frame.speaks == "reply":
+        speaker = app._store.characters.find(story_id, frame.name)
+    # The last user turn now asks the model to polish the original reply's
+    # language only, leaving its content untouched.
+    original = popped.body
+    polish_body = (
+        "Fix only the grammar and vocabulary of this reply. Keep the story,"
+        " characters, and events identical — do not add or remove anything."
+        " Reply with the corrected text only.\n\n---\n\n" + original
+    )
+    chain[-1] = replace(prompt, body=polish_body)
     try:
         yield from _reply_events(app, story_id, chain, reply_kind=kind, reply_speaker=speaker)
     finally:

@@ -140,6 +140,14 @@ def _regenerate(api: Api, ask: Ask) -> Iterator[PlayEvent]:
     return api.stories.regens.create(story_id, expected_head=expected_head(api, ask, story_id))
 
 
+def _polish(api: Api, ask: Ask) -> Iterator[PlayEvent]:
+    """Polish the last reply's grammar and vocabulary only, over the same
+    system prompt, from the head `If-Match` names. Eager like regen: it
+    refuses before anything is dropped."""
+    story_id = ask.id("story")
+    return api.stories.polishes.create(story_id, expected_head=expected_head(api, ask, story_id))
+
+
 def _undo(api: Api, ask: Ask) -> dict[str, Any]:
     """The trailing exchange taken back, from the head `If-Match` names —
     the story as it now stands."""
@@ -183,4 +191,5 @@ ROUTES: dict[tuple[str, str], Route] = {
 # routes are, answered by the server's stream (`web.server.streams`).
 STREAMS: dict[tuple[str, str], Stream] = {
     ("POST", "/api/stories/{story}/regens"): _regenerate,
+    ("POST", "/api/stories/{story}/polishes"): _polish,
 }

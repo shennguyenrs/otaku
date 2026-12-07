@@ -58,6 +58,7 @@ const SCREENS = {
   "/extract": extractNow,
   "/undo": undo,
   "/regen": regenerate,
+  "/polish": polish,
   "/revert": revert,
   "/last": () => refresh(),
   "/clear": () => clear(),
@@ -258,6 +259,22 @@ async function regenerate() {
   const story = held.story();
   const facts = story === null ? null : await api.stories.get(story);
   if (facts && !facts.refused && facts.can_revert) offerRevert("regen");
+}
+
+async function polish() {
+  /* `/polish` polishes the last reply's grammar and vocabulary only,
+     keeping its content — lighter than a regen, which re-runs the
+     whole prompt with fresh content. */
+  if (isPlaying()) await stopPlaying();
+  try {
+    await play(null, { polish: true });
+  } catch (e) {
+    if (e?.answered) tell(String(e.message ?? e), "otk-error");
+    return;
+  }
+  const story = held.story();
+  const facts = story === null ? null : await api.stories.get(story);
+  if (facts && !facts.refused && facts.can_revert) offerRevert("polish");
 }
 
 // The page's own sentence: a fault of the medium, not the story's.
