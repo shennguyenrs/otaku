@@ -22,8 +22,7 @@ import {
   recapChapters,
   showCorrected,
   showPlayed,
-  showTail,
-} from "./transcript.js";
+  showTail, setReadOnly } from "./transcript.js";
 
 const app = $(".otk-app");
 const icon = $('link[rel="icon"]');
@@ -500,7 +499,9 @@ const DEFAULT = "manuscript"; // the backend's, for a story with no settings yet
 const LAYOUT_OF = { novel: "canvas", canvas: "canvas", manuscript: "manuscript", chat: "chat" };
 
 const transcript = $(".otk-transcript");
-let layoutStory = null; // the story whose layout is shown; null while there is none
+let layoutStory = null;
+// the story read alone (the reading switch): offered only in the story layout
+let readOnly = false; // the story whose layout is shown; null while there is none
 
 /** The layout the story is read in, as `drawPlayed` read it — none for
     a story not made yet. */
@@ -557,7 +558,46 @@ function apply(value) {
   for (const button of $$("[data-transcript-mode]")) {
     button.setAttribute("aria-pressed", String(button.dataset.transcriptMode === value));
   }
+  offerReadOnly(value === "canvas" && layoutStory !== null);
 }
+/** The reading switch, offered only in the story layout: it hides the
+   reader's own lines, the out-of-character asides and the box, for reading
+   the story alone. Left, it turns off. */
+function offerReadOnly(available) {
+  const button = $("[data-transcript-readonly]");
+  if (!button) return;
+  button.setAttribute("aria-disabled", String(!available));
+  if (!available) applyReadOnly(false);
+}
+
+/** Read the story alone, or stop: the flow's look is the stylesheet's
+   (`data-readonly` on the app root) and the canvas's typing place is the
+   transcript's (`setReadOnly`). Nothing is written. */
+function applyReadOnly(on) {
+  readOnly = on;
+  const button = $("[data-transcript-readonly]");
+  if (button) button.setAttribute("aria-checked", String(on));
+  if (app) {
+    if (on) app.dataset.readonly = "true";
+    else delete app.dataset.readonly;
+  }
+  setReadOnly(on);
+  // which turn takes a chapter's initial is what is read: the hidden ones
+  // take none, so the first shown turn opens the chapter
+  recapChapters();
+}
+
+/** The reading switch answered: pressed in the story layout, its own state
+   flips and the page reflows around the reader's place. */
+export function wireReadOnly() {
+  const button = $("[data-transcript-readonly]");
+  if (!button) return;
+  button.addEventListener("click", () => {
+    if (button.getAttribute("aria-disabled") === "true" || isPlaying()) return;
+    keepingPlace(() => applyReadOnly(!readOnly));
+  });
+}
+
 
 // ---------- reloading as the files change ----------
 

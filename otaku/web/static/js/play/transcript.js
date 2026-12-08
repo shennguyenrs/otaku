@@ -27,6 +27,18 @@ import * as held from "./held.js";
 import { thumbs } from "../kit/pictures.js";
 import { typesetBody } from "../kit/prose.js";
 import { complain, settle, tell, working } from "../kit/status.js";
+// reading only: the story alone, the reader's lines and the asides
+// hidden by the stylesheet off the app root's `data-readonly`
+// (`shell.applyReadOnly`), and the canvas's typing place not drawn at all
+let readOnly = false;
+
+/** Read the story alone, or stop: the one place the page can type into the
+    flow is the canvas's tail, so that is what this holds back. */
+export function setReadOnly(on) {
+  readOnly = on;
+  showTail();
+}
+
 import { isToken } from "./language.js";
 
 /* What the backend says with nothing to take again — COPIED, as the page
@@ -311,7 +323,7 @@ function tailParagraphs() {
 }
 
 export function showTail() {
-  if (transcript.dataset.transcript !== "canvas" || playing) {
+  if (readOnly || transcript.dataset.transcript !== "canvas" || playing) {
     tail?.remove();
     seam?.remove();
     return;
@@ -973,6 +985,7 @@ function drawnTurn(turn, position, { posed = false } = {}) {
   // paragraph.
   const joined = (article) => {
     article.dataset.join = turn.join_type ?? "paragraph";
+    article.dataset.kind = turn.kind;
     return article;
   };
   if (turn.kind === "chapter") {
@@ -1093,11 +1106,14 @@ function capFirstLetter(prose) {
     wrote it; in the manuscript the first reply after it, whatever the
     reader wrote between. */
 function opensChapter(article) {
+  // a turn the reading switch hides is not read: it takes no initial
+  const shown = (node) => node.checkVisibility?.() ?? true;
+  if (!shown(article)) return false;
   const alike = drawnAlike();
   if (!alike && !article.classList.contains("otk-reply")) return false;
   for (let at = article.previousElementSibling; at; at = at.previousElementSibling) {
     if (at.classList.contains("otk-chapter")) return true;
-    if (at.dataset.unstored) continue;
+    if (at.dataset.unstored || !shown(at)) continue;
     if (at.matches(alike ? ".otk-turn, .otk-reply" : ".otk-reply")) return false;
   }
   return false;

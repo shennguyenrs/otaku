@@ -101,6 +101,18 @@
       </span>
     </div>
 
+    <!-- READING ONLY. The story alone, under the layout glyphs: the
+         reader's lines, the out-of-character asides, the tool turns and the
+         box are hidden, nothing moved or written. Offered only in the story
+         layout; `shell.js` shows it and answers it. -->
+    <div class="otk-modes otk-modes--read" role="group" aria-label="Reading">
+      <span class="otk-modes__mark" aria-hidden="true">&#8942;</span>
+      <span class="otk-modes__label">Story read-only</span>
+      <span class="otk-modes__group otk-readonly">
+        <button type="button" class="otk-switch otk-switch--h" data-transcript-readonly role="switch" aria-checked="false" aria-disabled="true" aria-label="Story read-only" title="Read the story alone: no prompts, no asides, no box"><span class="otk-switch__knob"></span></button>
+      </span>
+    </div>
+
     <!-- STATUS. One reserved line: it holds its height when empty, so nothing
          jumps. The lamp says what otaku is doing — answering, working,
          gone — and the text is whatever otaku last had to say. -->

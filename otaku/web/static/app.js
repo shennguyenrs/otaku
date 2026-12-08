@@ -33,8 +33,7 @@ import {
   watchServer,
   wireFullscreen,
   wireLayout,
-  wireTheme,
-} from "./js/play/shell.js";
+  wireTheme, wireReadOnly } from "./js/play/shell.js";
 import { load as loadLanguage } from "./js/play/language.js";
 import { wire as wireState } from "./js/play/state.js";
 import { whenEdited } from "./js/play/transcript.js";
@@ -86,6 +85,7 @@ function start() {
   // a layout written lands like every other write: the facts again,
   // the mode among them
   wireLayout(landed);
+  wireReadOnly();
   wireFullscreen();
   // the story's state over the transcript, following the reader's place
   wireState();

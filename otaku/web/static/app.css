@@ -1075,6 +1075,35 @@ textarea.otk-editable { margin: 0; padding: 0; border: 0; }
 .otk-mode[aria-disabled="true"],
 .otk-app[data-playing] .otk-mode { pointer-events: none; }
 
+/* The reading switch, under the glyphs: the story alone. Offered only in the
+   story layout (`shell.offerReadOnly`), and inert while a reply arrives, as
+   the glyphs are. */
+.otk-modes--read { border-top: 0; padding-top: 0; }
+.otk-readonly { gap: 10px; }
+.otk-readonly__label { font-family: var(--otk-font-mono); font-size: var(--otk-size-label); letter-spacing: 0.06em; color: var(--otk-muted); }
+/* the switch wears the theme's own shape (`otk-switch`), and is inert where it
+   cannot act: out of the story layout, or under an arriving reply */
+.otk-readonly:has([aria-disabled="true"]) { opacity: 0.4; }
+.otk-readonly [aria-disabled="true"],
+.otk-app[data-playing] .otk-readonly .otk-switch { pointer-events: none; }
+/* Read alone: the story and its chapters stay, under its title alone —
+   the message count and the supervisor's line (and the full state it
+   unfolds) are left out with the reader's lines, the out-of-character
+   asides, the tool turns, the live question, the canvas's typing place
+   and the box. Nothing is moved or written, so every turn keeps its
+   place for when the switch goes back; and with the line gone, the
+   runhead's padding and the transcript's top padding leave the story
+   one blank line under the title, the gap turns stand apart by. */
+.otk-app[data-readonly="true"] .otk-runhead__folio,
+.otk-app[data-readonly="true"] .otk-svwrap,
+.otk-app[data-readonly="true"] .otk-turn,
+.otk-app[data-readonly="true"] .otk-tool,
+.otk-app[data-readonly="true"] .otk-reply[data-kind="ooc"],
+.otk-app[data-readonly="true"] .otk-ask--live,
+.otk-app[data-readonly="true"] .otk-tail,
+.otk-app[data-readonly="true"] .otk-tail-seam,
+.otk-app[data-readonly="true"] .otk-composer { display: none; }
+
 /* =============================================================================
    STATUS — one reserved line at the foot of the contents, never a bar across
    the page. It holds its height whether or not it has anything to say.
