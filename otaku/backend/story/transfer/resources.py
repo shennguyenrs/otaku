@@ -1,14 +1,16 @@
 """A story in and out as a document: an import, which makes a fresh story
-and starts its memory's pass (`ImportsResource`), and an export, the one
-Markdown document (`ExportResource`). The work is the domain's
+and starts its memory's pass (`ImportsResource`), and the exports, the one
+Markdown document the import reads back and the EPUB beside it, read-only
+(`ExportResource`, `ExportEpubResource`). The work is the domain's
 (`story.transfer.services`)."""
 
 from __future__ import annotations
 
 from otaku.backend.base import Changed, Resource
+from otaku.backend.formats.stories.epub import MEDIA_TYPE
 from otaku.backend.story.lore.resources import ExtractionResource
 from otaku.backend.story.transfer import services as domain_transfer
-from otaku.backend.story.transfer.schemas import Export, Import
+from otaku.backend.story.transfer.schemas import EpubExport, Export, Import
 
 
 class ImportsResource(Resource):
@@ -39,3 +41,15 @@ class ExportResource(Resource):
         asking about overwrites — is the frontend's."""
         name, text = domain_transfer.export_story(self._app, story_id)
         return Export(name, text)
+
+
+class ExportEpubResource(Resource):
+    """/stories/{story}/export-epub — a story as one EPUB book, to read elsewhere."""
+
+    def get(self, story_id: int) -> EpubExport:
+        """A story as one EPUB book, read-only: the reader's own pages as
+        a reflowable book, nothing reading it back in. Raises NotFound
+        for a story that is not there, Conflict when there is nothing to
+        export. Writing the file is the frontend's."""
+        name, data = domain_transfer.export_epub(self._app, story_id)
+        return EpubExport(name, data, MEDIA_TYPE)

@@ -28,3 +28,13 @@ class Export(Schema):
 
     name: str
     text: str
+
+
+class EpubExport(Schema):
+    """A story as one EPUB book (`data`, the archive's bytes), the file
+    name it goes by (`the-long-road.epub` from its title, `story.epub`
+    untitled), and the media type it is saved as."""
+
+    name: str
+    data: bytes
+    media_type: str

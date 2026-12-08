@@ -394,6 +394,26 @@ export async function exportStory({ storyId = null } = {}) {
   tell(`Exported ${filename}.`);
 }
 
+export async function exportEpub({ storyId = null } = {}) {
+  // The book beside the document, from the same place: the story the
+  // button is under, or the open one.
+  const id = storyId ?? held.story();
+  if (id === null) {
+    report("Nothing to export yet.");
+    return;
+  }
+  const answer = await api.stories.exportEpub.get(id);
+  if (!answer.data) {
+    // Whatever it refused with, in its own words.
+    report(answer.notice);
+    return;
+  }
+  // The book's bytes cross as base64, as every file does.
+  const bytes = Uint8Array.from(atob(answer.data), (each) => each.charCodeAt(0));
+  saveFile(answer.name, new Blob([bytes], { type: answer.media_type }));
+  tell(`Exported ${answer.name}.`);
+}
+
 /* The sites a card's page is fetched from, each with its hosts, the
    backend's (`api.integrations.cards`), read once for every dialog. */
 let cardSites = null;

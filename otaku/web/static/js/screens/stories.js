@@ -16,7 +16,7 @@ import { ago, count, label, since, when } from "../kit/format.js";
 import * as held from "../play/held.js";
 import { landed } from "../play/shell.js";
 import { confirmFork, land, openStory } from "./dossier.js";
-import { exportStory } from "./transfer.js";
+import { exportEpub, exportStory } from "./transfer.js";
 
 export async function openStories(answered = "", { selectId = null } = {}) {
   const popup = popups.get("/stories");
@@ -58,6 +58,10 @@ export async function openStories(answered = "", { selectId = null } = {}) {
           onclick: guard(() => confirmFork(() => landOn(story, "fork"))),
         }),
         actionButton("Export", { off: !story.message_count, onclick: guard(() => exportOne(story)) }),
+        actionButton("Export EPUB", {
+          off: !story.message_count,
+          onclick: guard(() => exportEpubOne(story)),
+        }),
         actionButton("Delete", {
           kind: "otk-btn--danger",
           onclick: guard(() => confirmDelete(story)),
@@ -114,6 +118,12 @@ function exportOne(story) {
      for the story the button is under, and the browser stays open on
      it — nothing about saving a file moves the reader.  */
   return exportStory({ storyId: story.id });
+}
+
+function exportEpubOne(story) {
+  /* And the book beside it, from the same row: the EPUB is read on
+     another device, so the browser stays where it is too. */
+  return exportEpub({ storyId: story.id });
 }
 
 // ---------- the landings ----------

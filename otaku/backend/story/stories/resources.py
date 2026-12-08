@@ -38,7 +38,7 @@ from otaku.backend.story.stories.services import (
     StoryListing,
     StoryRecord,
 )
-from otaku.backend.story.transfer.resources import ExportResource
+from otaku.backend.story.transfer.resources import ExportEpubResource, ExportResource
 from otaku.formatting import flatten
 
 
@@ -61,6 +61,7 @@ class StoriesResource(Resource):
         self.extraction = ExtractionResource(app)
         self.cards = StoryCardsResource(app)
         self.export = ExportResource(app)
+        self.export_epub = ExportEpubResource(app)
         self.context = ContextResource(app)
         self.state = StoryStateResource(app)
         self.review = ReviewResource(app)

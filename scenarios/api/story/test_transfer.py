@@ -43,7 +43,6 @@ on its hinges.
 """
 
 
-
 class TestImport:
     def test_a_full_export_imports_verbatim_without_model_calls(self, app: App, capsys) -> None:
         app.play(f"/import {CHAPEL}")
@@ -284,6 +283,17 @@ class TestExport:
             "I enter the hall.",
             app.messages[-1].body,
         ]
+
+    def test_the_book_exports_beside_the_document(self, app: App) -> None:
+        # The EPUB is the read-only reading copy; the document is still
+        # the one an import reads back.
+        app.play("I enter the hall.")
+        book = app.api.stories.export_epub.get(app.story_id)
+        assert book.name.endswith(".epub")
+        assert book.data.startswith(b"PK")
+        assert book.media_type == "application/epub+zip"
+        document = app.api.stories.export.get(app.story_id)
+        assert document.name.endswith(".md") and document.text.startswith(EXPORT_MARKER)
 
     def test_a_card_story_exports_typed_and_the_archive_travels(
         self, app: App, tmp_path: Path, monkeypatch

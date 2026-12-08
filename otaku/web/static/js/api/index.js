@@ -41,6 +41,7 @@ export const api = {
     extraction: story.extraction,
     cards: story.cards,
     export: story.storyExport,
+    exportEpub: story.storyEpubExport,
     context: story.context,
   },
   imports: story.imports,

@@ -1393,6 +1393,29 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Export" }
 
+  /api/stories/{story}/export-epub:
+    parameters:
+      - $ref: "#/components/parameters/Story"
+    get:
+      operationId: getExportEpub
+      tags: [Transfer]
+      summary: The story as one EPUB book, to read elsewhere
+      description: |
+        The reader's own pages as a reflowable book: the story's name, its contents with
+        each chapter's page and a link, then the chapters, each a page of the transcript
+        as the read-only view draws it. Read-only — nothing reads a book back in. `data`
+        is the archive's bytes, base64, saved as `name` with `media_type`. Writing the
+        file is the page's. A story with nothing played is refused (409).
+      responses:
+        default: { $ref: "#/components/responses/Failed" }
+        "200":
+          description: The book.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EpubExport" }
+
   # ==================================================================
   # THE APP — the installation around the stories
   # ==================================================================
@@ -2991,6 +3014,13 @@ components:
       properties:
         name: { type: string, description: "The filename to save under." }
         text: { type: string, description: "The whole Markdown document." }
+
+    EpubExport:
+      type: object
+      properties:
+        name: { type: string, description: "The filename to save under: the story's, `.epub`." }
+        data: { type: string, format: byte, description: "The EPUB archive, base64." }
+        media_type: { type: string, description: "What to save it as: `application/epub+zip`." }
 
     Extraction:
       type: object

@@ -15,7 +15,9 @@ import time
 import tomllib
 import urllib.error
 import urllib.request
+import zipfile
 from http.client import HTTPConnection
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -32,7 +34,7 @@ from otaku.store.files import Owner
 from otaku.store.schema import Message
 from scenarios.support import server as scripted
 from scenarios.support.harness import MODEL, set_config, set_config_provider
-from scenarios.support.server import ModelServer
+from scenarios.support.server import CHAT_REPLY, ModelServer
 from scenarios.web.conftest import Page, serving
 
 SERAPHINA = Path(__file__).parent.parent / "fixtures" / "seraphina.png"
@@ -1117,6 +1119,24 @@ class TestTheFlows:
         page.play("I listen at the culvert mouth.")
         exported = page.get(f"/api/stories/{page.story}/export")
         assert exported["name"] and "I listen at the culvert mouth." in exported["text"]
+
+    def test_a_story_is_exported_as_one_book(self, page: Page) -> None:
+        page.play("I listen at the culvert mouth.")
+        exported = page.get(f"/api/stories/{page.story}/export-epub")
+        # The book's bytes cross as base64, as every file does.
+        assert exported["name"].endswith(".epub")
+        assert exported["media_type"] == "application/epub+zip"
+        with zipfile.ZipFile(BytesIO(base64.b64decode(exported["data"]))) as archive:
+            assert archive.read("mimetype") == b"application/epub+zip"
+            pages = "\n".join(
+                archive.read(name).decode("utf-8")
+                for name in archive.namelist()
+                if name.endswith(".xhtml")
+            )
+        # The book is the story alone, as the reading switch shows it:
+        # the reader's line is not in it, the reply is.
+        assert "I listen at the culvert mouth." not in pages
+        assert CHAT_REPLY in pages
 
 
 class TestTheStoryState:

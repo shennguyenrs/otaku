@@ -165,11 +165,15 @@ export const context = {
 // ---------- transfer ----------
 
 /* Stories crossing otaku's edge: a document landed as a story (`imports`:
-   its `text` and the `file_name` it was picked as), and a story exported
-   as one document (`storyExport`, the stories' `export`). */
+   its `text` and the `file_name` it was picked as), a story exported as
+   the one Markdown document (`storyExport`, the stories' `export`: its
+   `name` and `text`), and the EPUB beside it (`storyEpubExport`: its
+   `name`, `data` base64 and `media_type`). */
 export const imports = { create: (fields) => post("/api/imports", fields) };
 
 export const storyExport = { get: (story) => get(`/api/stories/${story}/export`) };
+
+export const storyEpubExport = { get: (story) => get(`/api/stories/${story}/export-epub`) };
 
 // ---------- prompts ----------
 

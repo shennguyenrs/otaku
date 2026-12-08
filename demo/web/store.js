@@ -2241,6 +2241,137 @@ export function exportDocument(id) {
   };
 }
 
+/* The story as a book, read-only: stored-entry zip pages a reader opens
+   elsewhere, the demo's own way of it (a real otaku renders the app's
+   styles into the EPUB). */
+export function exportBook(id) {
+  const story = held(id);
+  if (!story.messages.length) throw conflict("Nothing to export yet.");
+  const label = labelOf(story);
+  const chapters = [];
+  for (const row of story.messages) {
+    if (row.kind === "chapter") {
+      chapters.push({ title: row.body.replace(/^\/chapter\s*:?\s*/i, "").trim(), rows: [] });
+    }
+    else {
+      if (!chapters.length) chapters.push({ title: "", rows: [] });
+      // the story alone, as the reading switch shows it: no prompts, no
+      // tool turns, no asides
+      if (row.role !== "user" && row.role !== "tool" && row.kind !== "ooc") {
+        chapters[chapters.length - 1].rows.push(row);
+      }
+    }
+  }
+  const xml = (text) =>
+    text.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+  const page = (title, rows) =>
+    [
+      '<?xml version="1.0" encoding="utf-8"?>',
+      '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">',
+      `<head><title>${xml(title || label)}</title></head><body>`,
+      title ? `<h1>${xml(title)}</h1>` : "",
+      ...rows.map((row) => `<p>${xml(row.body)}</p>`),
+      "</body></html>",
+    ].join("\n");
+  const contents = [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">',
+    `<head><title>${xml(label)}</title></head><body>`,
+    '<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>',
+    ...chapters.map(
+      (chapter, i) =>
+        `<li><a href="chapter-${i + 1}.xhtml">${xml(chapter.title || label)}</a></li>`,
+    ),
+    "</ol></nav></body></html>",
+  ].join("\n");
+  const manifest = chapters
+    .map(
+      (_, i) =>
+        `<item id="chapter-${i + 1}" href="chapter-${i + 1}.xhtml" media-type="application/xhtml+xml"/>`,
+    )
+    .join("\n");
+  const spine = chapters.map((_, i) => `<itemref idref="chapter-${i + 1}"/>`).join("\n");
+  const opf = [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id">',
+    `<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="book-id">otaku-demo</dc:identifier><dc:title>${xml(label)}</dc:title><dc:language>und</dc:language></metadata>`,
+    `<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>${manifest}</manifest>`,
+    `<spine>${spine}</spine>`,
+    "</package>",
+  ].join("\n");
+  const container = [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">',
+    '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>',
+    "</container>",
+  ].join("\n");
+  return {
+    name: `${slug(label) || "story"}.epub`,
+    media_type: "application/epub+zip",
+    data: zipOf([
+      ["mimetype", "application/epub+zip"],
+      ["META-INF/container.xml", container],
+      ["OEBPS/content.opf", opf],
+      ["OEBPS/nav.xhtml", contents],
+      ...chapters.map((chapter, i) => [`OEBPS/chapter-${i + 1}.xhtml`, page(chapter.title, chapter.rows)]),
+    ]),
+  };
+}
+
+/* A stored-entry zip of [name, text] pairs, base64'd as the wire carries a
+   file: no compression, so every entry is its bytes and its CRC. */
+function zipOf(files) {
+  const table = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const encode = (text) => new TextEncoder().encode(text);
+  const crc = (bytes) => {
+    let c = 0xffffffff;
+    for (const byte of bytes) c = table[(c ^ byte) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const locals = [];
+  const central = [];
+  let offset = 0;
+  for (const [name, text] of files) {
+    const data = encode(text);
+    const named = encode(name);
+    const sum = crc(data);
+    const head = new DataView(new ArrayBuffer(30));
+    head.setUint32(0, 0x04034b50, true);
+    head.setUint16(4, 20, true);
+    head.setUint32(14, sum, true);
+    head.setUint32(18, data.length, true);
+    head.setUint32(22, data.length, true);
+    head.setUint16(26, named.length, true);
+    locals.push(new Uint8Array(head.buffer), named, data);
+    const row = new DataView(new ArrayBuffer(46));
+    row.setUint32(0, 0x02014b50, true);
+    row.setUint16(4, 20, true);
+    row.setUint16(6, 20, true);
+    row.setUint32(16, sum, true);
+    row.setUint32(20, data.length, true);
+    row.setUint32(24, data.length, true);
+    row.setUint16(28, named.length, true);
+    row.setUint32(42, offset, true);
+    central.push(new Uint8Array(row.buffer), named);
+    offset += 30 + named.length + data.length;
+  }
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, files.length, true);
+  end.setUint16(10, files.length, true);
+  end.setUint32(12, central.reduce((n, part) => n + part.length, 0), true);
+  end.setUint32(16, offset, true);
+  return btoa(
+    [...locals, ...central, new Uint8Array(end.buffer)]
+      .map((part) => Array.from(part, (byte) => String.fromCharCode(byte)).join(""))
+      .join(""),
+  );
+}
+
 /* A document landed as a story: plain text alone here — a paragraph a
    message, the reader's and the model's in turn — and a pass started over
    it, as the product starts one. */

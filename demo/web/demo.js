@@ -123,6 +123,7 @@ const ROUTES = {
     return changed(store.revert(story, expectedHead(story, ask)));
   },
   "GET /api/stories/{story}/export": (p) => store.exportDocument(num(p.story)),
+  "GET /api/stories/{story}/export-epub": (p) => store.exportBook(num(p.story)),
   "POST /api/imports": (p, q, b) => {
     const landed = store.importDocument(need(b, "text"), need(b, "file_name"));
     return created(landed, `/api/stories/${landed.value.story_id}`);

@@ -1,17 +1,18 @@
 """A story in and out as a document: an import writes the file's records
 into a fresh story, then starts the extraction exactly like a forced
 close — one path builds the memory whether the messages came from play
-or from a file; an export renders the one Markdown document. The
-document and its parsers live in `backend.formats.stories`."""
+or from a file; an export renders the one Markdown document, and the
+book beside it (`formats.stories.epub`). The document and its parsers
+live in `backend.formats.stories`."""
 
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 
 from otaku import __version__
 from otaku.agents.base.job import AgentJobStatus
 from otaku.backend.app.core.services import App
 from otaku.backend.errors import NO_SUCH_STORY, Conflict, Invalid, NotFound, Refused
-from otaku.backend.formats.stories import EXPORT_FORMAT_VERSION, exports, imports
+from otaku.backend.formats.stories import EXPORT_FORMAT_VERSION, epub, exports, imports
 from otaku.backend.story.chain import forget_search_index
 from otaku.backend.story.lore import services as lore
 from otaku.settings.state import ModelRole
@@ -20,6 +21,9 @@ from otaku.settings.state import ModelRole
 # name the file supplies this where the name carries no extension of its
 # own, so the suffix is spelled once for both of them.
 EXPORT_SUFFIX = ".md"
+
+# The book a story exports as beside it: one EPUB, read-only.
+EPUB_SUFFIX = ".epub"
 
 # An export of a story with nothing played — no story at all included.
 NOTHING_TO_EXPORT = "Nothing to export yet."
@@ -91,17 +95,47 @@ def export_story(app: App, story_id: int) -> tuple[str, str]:
     NotFound for a story that is not there, Conflict when there is
     nothing to export. Writing the file — and asking about overwrites —
     is the frontend's."""
-    story = app._store.stories.get(story_id)
-    if story is None:
-        raise NotFound(NO_SUCH_STORY)
-    if not app._store.stories.get_messages_ids(story_id):
-        raise Conflict(NOTHING_TO_EXPORT)
+    title = _title_to_export(app, story_id)
     text = exports.render_story(
         exports.read_story(app._store, story_id),
         otaku_version=__version__,
         model=model.spec if (model := app._model(ModelRole.WRITING)) is not None else "",
         exported=datetime.now().astimezone().strftime("%Y-%m-%d %H:%M"),
     )
-    stem = re.sub(r"[^\w\s-]", "", story.title.lower())
+    return _file_name(title, EXPORT_SUFFIX), text
+
+
+def export_epub(app: App, story_id: int) -> tuple[str, bytes]:
+    """A story as one EPUB book, read-only: the reader's own pages as a
+    reflowable book, nothing reading it back in
+    (`formats.stories.epub.render_epub`), and the file name it goes by
+    (`the-long-road.epub` from its title, `story.epub` untitled). Raises
+    NotFound for a story that is not there, Conflict when there is
+    nothing to export. Writing the file is the frontend's."""
+    title = _title_to_export(app, story_id)
+    book = epub.render_epub(
+        exports.read_story(app._store, story_id),
+        modified=datetime.now(UTC),
+        otaku_version=__version__,
+        model=model.spec if (model := app._model(ModelRole.WRITING)) is not None else "",
+    )
+    return _file_name(title, EPUB_SUFFIX), book
+
+
+def _title_to_export(app: App, story_id: int) -> str:
+    """The title of the story an export is of, or the refusal: NotFound
+    for one that is not there, Conflict for one with nothing played."""
+    story = app._store.stories.get(story_id)
+    if story is None:
+        raise NotFound(NO_SUCH_STORY)
+    if not app._store.stories.get_messages_ids(story_id):
+        raise Conflict(NOTHING_TO_EXPORT)
+    return story.title
+
+
+def _file_name(title: str, suffix: str) -> str:
+    """A story's export named for it: its title in kebab-case
+    (`the-long-road`), `story` untitled."""
+    stem = re.sub(r"[^\w\s-]", "", title.lower())
     slug = re.sub(r"[\s_-]+", "-", stem).strip("-")
-    return f"{slug or 'story'}{EXPORT_SUFFIX}", text
+    return f"{slug or 'story'}{suffix}"

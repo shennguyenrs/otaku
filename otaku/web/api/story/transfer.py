@@ -26,4 +26,7 @@ ROUTES: dict[tuple[str, str], Route] = {
     ("GET", "/api/stories/{story}/export"): tagged(
         lambda api, ask: plain(api.stories.export.get(ask.id("story")))
     ),
+    ("GET", "/api/stories/{story}/export-epub"): tagged(
+        lambda api, ask: plain(api.stories.export_epub.get(ask.id("story")))
+    ),
 }

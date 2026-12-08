@@ -1,7 +1,9 @@
-"""A story's files: otaku's export document, both ways, and the foreign
+"""A story's files: the story document the import reads (the samples are
+shipped in it), the EPUB the export writes (`epub`), and the foreign
 formats a story is imported from — SillyTavern chats and plain text.
 
-This package owns the story document, and the round-trip is a law:
+The export is a book, read-only: nothing reads an EPUB back in. This
+package owns the story document, and its round-trip is a law:
 `imports.parse_story(exports.render_story(x))` returns `x` exactly. The
 reader reads every format version ever written; a newer declared format
 is refused with directions, never guessed at.
@@ -32,10 +34,10 @@ and imported into the story its document makes stand at the same
 messages.
 
 This module holds the data model every reader and writer shares and the
-facts that recognize a document; `exports` writes a story and its states
-out, and `imports` reads a story file in — the document, or a foreign
-format beside it (`_sillytavern`, `_plaintext`) — and a states file into
-a story."""
+facts that recognize a document; `exports` writes a story as the document
+and its states out, `epub` writes it as a book, and `imports` reads a
+story file in — the document, or a foreign format beside it
+(`_sillytavern`, `_plaintext`) — and a states file into a story."""
 
 from __future__ import annotations
 
