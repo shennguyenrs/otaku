@@ -632,6 +632,20 @@
   </div>
 </dialog>
 
+<!-- the same shape for the newest scene, the only one that can go -->
+<dialog class="otk-dialog" data-dialog="delete-scene" aria-labelledby="otk-del-scene-title">
+  <span class="otk-eyebrow" id="otk-del-scene-title">Delete this scene?</span>
+  <div class="otk-dialog__subject">
+    <span class="otk-dialog__name"></span>
+    <span class="otk-index__sub"></span>
+  </div>
+  <p class="otk-dialog__body">Its journals go with them. Its messages become unextracted again, and the next pass can close them anew. This cannot be undone.</p>
+  <div class="otk-dialog__foot">
+    <button type="button" class="otk-btn" data-choice="cancel" autofocus>Cancel</button>
+    <button type="button" class="otk-btn otk-btn--danger otk-btn--danger-soft" data-choice="delete">Delete</button>
+  </div>
+</dialog>
+
 <!-- the same shape with choices instead of a message: resume above the tail -->
 <dialog class="otk-dialog" data-dialog="landing" aria-labelledby="otk-resume-title">
   <span class="otk-eyebrow" data-title id="otk-resume-title"></span>

@@ -110,6 +110,38 @@ class SceneOps:
                 )
             # fmt: on
 
+    def delete(self, scene_id: int) -> None:
+        """Remove the newest scene, its journals CASCADING away with it.
+        Each character the scene held falls back to their previous
+        journal row, whose history was composed through the deleted
+        entry — it is nulled in the same write, and the next pass
+        rebuilds it. The service holds the newest-only rule; messages,
+        speaker labels and characters are untouched here."""
+        row = self._db.conn.execute(
+            "SELECT story_id FROM scenes WHERE id = ?", (scene_id,)
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"no scene {scene_id}")
+        story_id = int(row[0])
+        characters = [
+            int(cid)
+            for (cid,) in self._db.conn.execute(
+                "SELECT DISTINCT character_id FROM journals WHERE story_id = ? AND scene_id = ?",
+                (story_id, scene_id),
+            ).fetchall()
+        ]
+        now = self._db.now()
+        with self._db.conn as conn:
+            # fmt: off
+            conn.execute("DELETE FROM scenes WHERE id = ?", (scene_id,))
+            for cid in characters:
+                conn.execute(
+                    "UPDATE journals SET history = NULL, updated_at = ? "
+                    "WHERE id = (SELECT id FROM journals WHERE story_id = ? AND character_id = ? ORDER BY id DESC LIMIT 1)",
+                    (now, story_id, cid),
+                )
+            # fmt: on
+
     # ---------- getters and setters ----------
 
     def get_current(self, story_id: int, message_ids: builtins.list[int]) -> builtins.list[Scene]:

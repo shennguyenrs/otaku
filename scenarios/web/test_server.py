@@ -1280,6 +1280,24 @@ class TestTheLoreOverTheWire:
         other = page.post("/api/stories", {"title": "Elsewhere"})["value"]["id"]
         page.refused("PATCH", f"/api/stories/{other}/scenes/{scene}", {"title": "x"})
 
+    def test_the_newest_scene_is_deleted_and_a_middle_one_is_refused(self, page: Page) -> None:
+        story, _, _, _ = _seeded(page)
+        ids = page.store.stories.get_messages_ids(story)
+        newest = page.store.scenes.add(
+            story, start_message_id=ids[-1], end_message_id=ids[-1], summary="new"
+        )
+        first = page.store.scenes.list(story)[0].id
+        # Latest to oldest: the first scene cannot go while the newest stands.
+        assert page.refused("DELETE", f"/api/stories/{story}/scenes/{first}")["status"] == 409
+        assert page.delete(f"/api/stories/{story}/scenes/{newest}")["notice"]
+        listed = page.get(f"/api/stories/{story}/scenes")["items"]
+        assert [s["id"] for s in listed] == [first]
+        # Now the first is the newest, and it goes too.
+        assert page.delete(f"/api/stories/{story}/scenes/{first}")["notice"]
+        assert page.get(f"/api/stories/{story}/scenes")["items"] == []
+        lore = page.get(f"/api/stories/{story}/lore")
+        assert lore["extracted_up_to"] == 0 and lore["journals"] == []
+
     def test_giving_up_a_pass_none_is_running_is_refused(self, page: Page) -> None:
         story = page.made()
         assert page.refused("DELETE", f"/api/stories/{story}/extraction")["status"] == 409

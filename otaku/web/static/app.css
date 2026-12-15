@@ -442,6 +442,8 @@ textarea.otk-editable { margin: 0; padding: 0; border: 0; }
   background: var(--otk-ink); border-color: var(--otk-ink);
 }
 .otk-btn--danger { color: var(--otk-danger); border-color: var(--otk-danger); }
+.otk-btn--danger-soft { border-color: var(--otk-line); }  /* rests as Extract does; the danger red arrives on hover */
+.otk-btn--danger-soft:hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--otk-danger); }
 .otk-btn--quiet {                       /* Regen, Undo: the only smaller chip */
   font-size: var(--otk-size-small); color: var(--otk-muted);
   border-color: var(--otk-line-soft); padding: 6px 11px;

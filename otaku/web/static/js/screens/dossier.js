@@ -727,12 +727,14 @@ function buildScenes(view, pane, sceneId = null) {
   const scenes = view.memory?.scenes ?? [];
   tabNote(view, "scenes", `${scenes.length} ${scenes.length === 1 ? "scene" : "scenes"}`);
   const rail = $("[data-index]", pane);
-  sceneIndex(view, rail, null, { onPick: (picked) => view.select.scenes(picked.id) });
+  sceneIndex(view, rail, sceneId, { onPick: (picked) => view.select.scenes(picked.id) });
   view.select.scenes = (id) => {
     const scene = scenes.find((entry) => entry.id === id) ?? scenes[0];
     markRail(rail, scene?.id ?? null);
     view.keep("scenes", scene?.id ?? null);
     drawScene(view, pane, scene);
+    // the foot button names — and enables for — the newest pick in view
+    sceneIndex(view, rail, scene?.id ?? null, { onPick: (picked) => view.select.scenes(picked.id) });
   };
   view.select.scenes(sceneId);
 }
@@ -840,15 +842,21 @@ function sceneIndex(view, rail, currentId, { onPick }) {
       ),
     );
   }
-  if (view.inside) parts.push(extractBlock(view));
+  if (view.inside) {
+    const current = scenes.find((entry) => entry.id === currentId) ?? null;
+    parts.push(extractBlock(view, { scene: current }));
+  }
   rail.replaceChildren(...parts);
 }
 
-function extractBlock(view, { adding = false } = {}) {
+function extractBlock(view, { adding = false, scene = null } = {}) {
   /* The pass is a background job, so it needs a state and not only a
      button: how much is unread, and the control that reads it now. At
      the foot of the index, the column a pass fills — the cast's with
-     the other door into the cast beside it (`adding`). */
+     the other door into the cast beside it (`adding`). In the scenes
+     index the button is the other door instead: deleting the scene in
+     view — only the newest scene can go, so the verb is greyed on any
+     older pick (the backend refuses those regardless). */
   const box = element("div", "otk-extract");
   const line = element("div", "otk-extract__line");
   const unread = view.memory?.unread ?? 0;
@@ -867,6 +875,27 @@ function extractBlock(view, { adding = false } = {}) {
         actionButton("Import card", { onclick: guard(() => importCard()) }),
       ]
     : [];
+  if (!adding && scene) {
+    const scenes = view.memory?.scenes ?? [];
+    const deletable = scenes[scenes.length - 1]?.id === scene.id;
+    if (!deletable) {
+      // the state line already drawn above says unread/all-extracted;
+      // restate it for the pick in view
+      line.replaceChildren(
+        element("span", "otk-dot otk-dot--off"),
+        span("otk-extract__state", "only the newest scene can be deleted"),
+      );
+    }
+    box.append(
+      line,
+      actionButton("Delete scene", {
+        kind: "otk-btn--danger otk-btn--danger-soft",
+        off: !deletable,
+        onclick: guard(() => askDeleteScene(view, scene)),
+      }),
+    );
+    return box;
+  }
   const button = element("button", "otk-btn", "Extract now");
   button.type = "button";
   button.dataset.command = "/extract";
@@ -1152,6 +1181,23 @@ async function askDelete(view, character) {
   await recast(view, await api.stories.characters.delete(view.subject.id, character.id), null);
 }
 
+async function askDeleteScene(view, scene) {
+  const choice = await ask("delete-scene", (dialog) => {
+    $(".otk-dialog__name", dialog).textContent = scene.title || `Scene ${scene.number}`;
+    // what lets a reader catch a wrong selection, in a write with no undo
+    $(".otk-dialog__subject .otk-index__sub", dialog).textContent = scene.span
+      ? `messages ${scene.span}`
+      : "";
+  });
+  if (choice !== "delete") return;
+  const scenes = view.memory?.scenes ?? [];
+  const at = scenes.findIndex((entry) => entry.id === scene.id);
+  const prev = scenes[at - 1] ?? null;
+  const answer = await api.stories.scenes.delete(view.subject.id, scene.id);
+  if (!answer.refused) await reread(view, prev?.id ?? null, "scenes");
+  footnote(view.popup, answer.notice, answer.refused);
+}
+
 async function recast(view, answer, selectId) {
   /* A merge or a delete changes the cast itself and every tab that draws
      it — a scene's "present", a message's speaker — so the story is read
@@ -1161,17 +1207,17 @@ async function recast(view, answer, selectId) {
   footnote(view.popup, answer.notice, answer.refused);
 }
 
-async function reread(view, selectId) {
+async function reread(view, selectId, tab = "cast") {
   /* The story read again, the tabs that draw its cast built anew, and the
-     cast shown on `selectId`. */
+     cast shown on `selectId` (the scenes tab, for a scene's delete). */
   const opened = await opening(view.subject.id);
   view.messages = opened.messages;
   view.tree = opened.tree;
   view.memory = opened.memory;
   view.refused = opened.refused;
-  for (const tab of ["messages", "scenes", "cast"]) view.built.delete(tab);
+  for (const tabName of ["messages", "scenes", "cast"]) view.built.delete(tabName);
   showCount(view);
-  show(view, "cast", selectId);
+  show(view, tab, selectId);
 }
 
 // ---------- the field shapes both lenses share ----------

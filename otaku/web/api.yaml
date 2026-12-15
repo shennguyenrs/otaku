@@ -1264,6 +1264,20 @@ paths:
                 allOf:
                   - $ref: "#/components/schemas/Changed"
                   - properties: { value: { $ref: "#/components/schemas/Scene" } }
+    delete:
+        operationId: deleteScene
+        tags: [Lore]
+        summary: Delete the newest scene
+        description: Only the newest scene may be deleted — scenes come off latest to oldest, one at a time; a middle scene is refused. Its journals go with it; characters' fallback arcs are rebuilt on the next pass, and its messages become unextracted again. Refused while an extraction pass runs and for a scene not in this story's memory.
+        responses:
+          default: { $ref: "#/components/responses/Failed" }
+          "200":
+            description: Deleted, with the sentence that says so.
+            headers:
+              ETag: { $ref: "#/components/headers/ETag" }
+            content:
+              application/json:
+                schema: { $ref: "#/components/schemas/Changed" }
 
   /api/stories/{story}/characters:
     parameters:

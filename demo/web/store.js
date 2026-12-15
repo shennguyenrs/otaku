@@ -1433,6 +1433,34 @@ export function startExtraction(id) {
   return { value: structuredClone(run), notice: "Extracting lore from the recent messages…" };
 }
 
+/* The newest scene deleted, its journals with it — scenes come off
+   latest to oldest, as the product refuses any other. The demo's
+   extracted_up_to is stored, so it falls back to the scene before's
+   span end (0 when none stands); the journals' histories the demo
+   seeds are "" already, so nothing needs nulling. */
+export function deleteScene(id, sceneId) {
+  const story = held(id);
+  const row = loreRow(story, "scenes", sceneId, "scene");
+  const scenes = story.lore.scenes;
+  const newest = scenes[scenes.length - 1];
+  if (row.id !== newest.id) {
+    throw conflict(
+      `Only the newest scene can be deleted — scene ${newest.no} ` +
+        `is newer ('${newest.title || "untitled scene"}'). Delete it first.`,
+    );
+  }
+  story.lore.scenes = scenes.filter((scene) => scene.id !== sceneId);
+  story.lore.journals = story.lore.journals.filter((journal) => journal.scene_id !== sceneId);
+  const before = story.lore.scenes[story.lore.scenes.length - 1];
+  story.lore.extracted_up_to = before ? Number(before.span.split("-")[1]) || 0 : 0;
+  return {
+    value: null,
+    notice:
+      `Deleted scene ${row.no} ('${row.title || "untitled scene"}') ` +
+      "and its journals — those messages are unextracted again.",
+  };
+}
+
 export function extraction(id) {
   const story = held(id);
   if (!story.extraction) throw notFound("No pass was asked for this story.");

@@ -136,6 +136,9 @@ ROUTES: dict[tuple[str, str], Route] = {
         lambda api, ask: plain(api.stories.scenes.get(ask.id("story"), ask.id("scene")))
     ),
     ("PATCH", "/api/stories/{story}/scenes/{scene}"): tagged(_update_scene),
+    ("DELETE", "/api/stories/{story}/scenes/{scene}"): tagged(
+        lambda api, ask: changed(api.stories.scenes.delete(ask.id("story"), ask.id("scene")))
+    ),
     ("GET", "/api/stories/{story}/characters"): tagged(_characters),
     ("GET", "/api/stories/{story}/characters/{character}"): tagged(
         lambda api, ask: plain(api.stories.characters.get(ask.id("story"), ask.id("character")))

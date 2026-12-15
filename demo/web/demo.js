@@ -181,6 +181,8 @@ const ROUTES = {
   "GET /api/stories/{story}/scenes/{scene}": (p) => store.scene(num(p.story), num(p.scene)),
   "PATCH /api/stories/{story}/scenes/{scene}": (p, q, b) =>
     changed(store.updateScene(num(p.story), num(p.scene), given(b, ["title", "summary"]))),
+  "DELETE /api/stories/{story}/scenes/{scene}": (p) =>
+    changed(store.deleteScene(num(p.story), num(p.scene))),
   "GET /api/stories/{story}/characters": (p, q) => items(store.characters(num(p.story), q.get("name"))),
   "GET /api/stories/{story}/characters/{character}": (p) => store.character(num(p.story), num(p.character)),
   "PATCH /api/stories/{story}/characters/{character}": (p, q, b) => {

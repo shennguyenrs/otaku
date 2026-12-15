@@ -1074,6 +1074,132 @@ class TestDeleteCharacter:
         assert [c.id for c in app.store.characters.list(story_id)] == [keeper.id]
 
 
+class TestDeleteScene:
+    """The newest scene comes off, latest to oldest: its journals go
+    with it, its messages are unextracted again, and a middle scene
+    cannot be deleted — delete the newer ones first."""
+
+    def test_deleting_the_newest_scene_takes_its_journals_and_reopens_its_messages(
+        self, app: App
+    ) -> None:
+        story_id = remembered(app)
+        ids = app.store.stories.get_messages_ids(story_id)
+        (scene,) = app.store.scenes.get_current(story_id, ids)
+        before = app.api.stories.lore.get(story_id)
+        assert before.extracted_up_to == len(ids)
+        answer = app.api.stories.scenes.delete(story_id, scene.id)
+        assert "Deleted scene 1" in answer.notice
+        assert app.store.scenes.get_current(story_id, ids) == []
+        assert app.store.journals.list(story_id) == []
+        # The cast and the messages stay; only the read-back moves.
+        assert [c.name for c in app.store.characters.list(story_id)] == ["Keeper"]
+        assert app.store.stories.get_messages_ids(story_id) == ids
+        after = app.api.stories.lore.get(story_id)
+        assert after.extracted_up_to == 0
+        assert after.message_count == len(ids)
+
+    def test_a_middle_scene_cannot_be_deleted_until_the_newer_ones_are_gone(
+        self, server, tmp_path
+    ) -> None:
+        set_config(
+            tmp_path / "state",
+            settle_messages=0,
+            scene_min_chars=40,
+            scene_min_messages=4,
+        )
+        app = launch(tmp_path / "state", server)
+        server.script = numbered_script()
+        try:
+            played_chapters(app, 6)
+            app.play("/extract")
+            story_id = app.story_id
+            ids = app.store.stories.get_messages_ids(story_id)
+            scenes = app.store.scenes.get_current(story_id, ids)
+            assert len(scenes) == 3
+            with pytest.raises(Refused):
+                app.api.stories.scenes.delete(story_id, scenes[0].id)
+            with pytest.raises(Refused):
+                app.api.stories.scenes.delete(story_id, scenes[1].id)
+            # Nothing written by the refusals.
+            assert [s.id for s in app.store.scenes.get_current(story_id, ids)] == [
+                s.id for s in scenes
+            ]
+            assert len(app.store.journals.list(story_id)) == 3
+            # Latest to oldest, one at a time.
+            for scene in reversed(scenes):
+                app.api.stories.scenes.delete(story_id, scene.id)
+            assert app.store.scenes.get_current(story_id, ids) == []
+            assert app.store.journals.list(story_id) == []
+        finally:
+            app.close()
+
+    def test_deleting_the_newest_scene_nulls_the_fallback_journal_history(
+        self, server, tmp_path
+    ) -> None:
+        set_config(
+            tmp_path / "state",
+            settle_messages=0,
+            scene_min_chars=40,
+            scene_min_messages=4,
+        )
+        app = launch(tmp_path / "state", server)
+        server.script = numbered_script()
+        try:
+            played_chapters(app, 4)
+            app.play("/extract")
+            story_id = app.story_id
+            ids = app.store.stories.get_messages_ids(story_id)
+            first, newest = app.store.scenes.get_current(story_id, ids)
+            keeper = app.store.characters.list(story_id)[0]
+            rows = app.store.journals.list(story_id)
+            assert [r.scene_id for r in rows] == [first.id, newest.id]
+            assert rows[0].history  # written when the first scene closed
+            app.api.stories.scenes.delete(story_id, newest.id)
+            # The keeper falls back to the first scene's row, its arc
+            # composed through the deleted entry — nulled for the next pass.
+            (remaining,) = app.store.journals.list(story_id)
+            assert remaining.scene_id == first.id
+            assert remaining.character_id == keeper.id
+            assert not remaining.history
+        finally:
+            app.close()
+
+    def test_delete_refuses_a_row_of_another_story(self, app: App) -> None:
+        story_id = remembered(app)
+        ids = app.store.stories.get_messages_ids(story_id)
+        (scene,) = app.store.scenes.get_current(story_id, ids)
+        app.play("/new")
+        app.play("Another story begins.")
+        with pytest.raises(Refused):
+            app.api.stories.scenes.delete(app.story_id, scene.id)
+        assert [s.id for s in app.store.scenes.get_current(story_id, ids)] == [scene.id]
+
+    def test_delete_waits_for_the_pass(self, app: App) -> None:
+        story_id = remembered(app)
+        ids = app.store.stories.get_messages_ids(story_id)
+        (scene,) = app.store.scenes.get_current(story_id, ids)
+        for i in range(3):
+            app.play(f"Turn number {3 + i}.")
+        asked = len(lore_calls(app))
+        app.server.chunk_delay = 0.3
+        app.api.stories.extraction.create(app.story_id)
+        try:
+            deadline = time.monotonic() + 5
+            while len(lore_calls(app)) == asked and time.monotonic() < deadline:
+                time.sleep(0.02)
+            assert len(lore_calls(app)) > asked  # the pass is asking
+            with pytest.raises(Refused):
+                app.api.stories.scenes.delete(story_id, scene.id)
+        finally:
+            app.server.chunk_delay = 0.0
+            finished(app, story_id)
+        # Landed: the new newest scene goes.
+        all_ids = app.store.stories.get_messages_ids(story_id)
+        current = app.store.scenes.get_current(story_id, all_ids)
+        app.api.stories.scenes.delete(story_id, current[-1].id)
+        assert current[-1].id not in [s.id for s in app.store.scenes.get_current(story_id, all_ids)]
+
+
 class TestCastDuringAPass:
     """A pass resolves names against the cast it read at its start and
     writes each row alone: while it runs, the cast is not rewritten

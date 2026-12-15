@@ -88,6 +88,13 @@ class ScenesResource(Resource):
         )
         return Changed(self.get(story_id, scene_id), said)
 
+    def delete(self, story_id: int, scene_id: int) -> Changed[None]:
+        """Remove the newest scene, its journals with it. Refused while an
+        extraction pass runs, for a scene not in this story's memory, and
+        for any scene that is not the newest — scenes come off latest to
+        oldest."""
+        return Changed(None, domain_lore.delete_scene(self._app, story_id, scene_id))
+
 
 class CharactersResource(Resource):
     """/stories/{story}/characters — a story's cast, each by its id."""

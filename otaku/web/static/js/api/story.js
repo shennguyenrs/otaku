@@ -124,6 +124,7 @@ export const scenes = {
   list: (story) => get(inside(story, "scenes")).then(items),
   get: (story, scene) => get(inside(story, `scenes/${scene}`)),
   update: (story, scene, fields) => patch(inside(story, `scenes/${scene}`), fields),
+  delete: (story, scene) => remove(inside(story, `scenes/${scene}`)),
 };
 
 export const characters = {

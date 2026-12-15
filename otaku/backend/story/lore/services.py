@@ -1,7 +1,8 @@
 """A story's memory, operated: loaded whole — its current scenes, the cast
 in appearance order, the current timeline's journal records — a scene, a
 character and a journal record each read and corrected, a character
-linked to a library card or unlinked, merged or deleted; and the forced
+linked to a library card or unlinked, merged or deleted, the newest
+scene deleted; and the forced
 extraction pass, started through the agents, kept per story while it
 runs and after (a run is read without the app's thread), and given up."""
 
@@ -424,7 +425,7 @@ def merge_characters(app: App, story_id: int, character_id: int, *, into: int) -
     follow, the one folded becomes an alias of `into`, the character
     and the sentence. Refused toward the direction that would destroy an
     imported card's profile."""
-    _ensure_cast_idle(app, story_id)
+    _ensure_extractor_idle(app, story_id)
     # Resolved against THAT story's cast, so an id from another story is
     # as refused as an id that is not there at all.
     cast = {row.id: row for row in app._store.characters.list(story_id)}
@@ -456,7 +457,7 @@ def delete_character(app: App, story_id: int, character_id: int) -> str:
     stays, and a later pass may make them again from new messages.
     Refused for a character carrying an imported card: the greeting
     composes its block from that profile."""
-    _ensure_cast_idle(app, story_id)
+    _ensure_extractor_idle(app, story_id)
     character = _theirs(app._store.characters.list(story_id), character_id, "character")
     if character.profile:
         raise Conflict(
@@ -467,10 +468,35 @@ def delete_character(app: App, story_id: int, character_id: int) -> str:
     return f"Deleted {character.name} and their journals."
 
 
-def _ensure_cast_idle(app: App, story_id: int) -> None:
+def delete_scene(app: App, story_id: int, scene_id: int) -> str:
+    """Remove the story's newest scene, its journals with it — scenes
+    come off latest to oldest, one at a time, so the tail the extractor
+    has read only ever moves back. A character the scene held falls
+    back to their previous journal, its arc rebuilt on the next pass;
+    messages, speakers and cast stay, and a later pass may close the
+    span again. Checked to be that story's, as `update_scene` checks;
+    refused while a pass runs, and for any scene that is not the newest
+    — a middle scene cannot be deleted."""
+    _ensure_extractor_idle(app, story_id)
+    held = get_lore(app, story_id)
+    scene = held.scene(scene_id)
+    newest = held.scenes[-1]
+    if scene.id != newest.id:
+        raise Conflict(
+            f"Only the newest scene can be deleted — scene {held.scene_no(newest.id)} "
+            f"is newer ('{newest.title or 'untitled scene'}'). Delete it first."
+        )
+    app._store.scenes.delete(scene.id)
+    return (
+        f"Deleted scene {held.scene_no(scene.id)} ('{scene.title or 'untitled scene'}') "
+        f"and its journals — those messages are unextracted again."
+    )
+
+
+def _ensure_extractor_idle(app: App, story_id: int) -> None:
     """A pass resolves names against the cast it read at its start and
-    writes each row alone, so a row removed under it would fail a scene
-    half-written: the cast is not rewritten while one runs."""
+    writes each row alone, so a memory row removed under it would fail a
+    scene half-written: the memory is not rewritten while one runs."""
     if app._agents_runner.running_story_id(EXTRACTOR) == story_id:
         raise Conflict("An extraction pass is running — try again when it lands.")
 
